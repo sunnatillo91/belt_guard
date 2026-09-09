@@ -49,6 +49,12 @@ Yon paneldagi **Manba** maydoni:
 
 Mavzu (light/dark): yuqori o'ng burchakdagi ☰ menyu → Settings → Appearance.
 
+Dizayn — "vehicle dashboard": tepadagi holat chizig'i lentaning hozirgi holatini
+(LENTA NORMAL / JIDDIY SHIKAST / KRITIK SHIKAST) bir qarashda ko'rsatadi; video — asosiy
+maydon, o'ngda yassi alert jurnali. Sozlamalar chap panelda: Monitoring tugmasi va Manba
+tepada, qolganlari "Kengaytirilgan sozlamalar" ostida. Dizayn spetsifikatsiyasi:
+`docs/superpowers/specs/2026-09-10-ui-redesign-design.md`.
+
 ## Modelni o'rgatish
 
 - **Colab (GPU bilan tez):** [`BeltGuard_training.ipynb`](BeltGuard_training.ipynb)
@@ -81,6 +87,10 @@ Klasslar: `Tear`, `Hole`, `Puncture`, `impact damage`, `patch work`, `Roller`, `
 
 ```
 beltguard_dashboard.py           Streamlit dashboard (asosiy dastur)
+ui.py                            UI qatlami: mavzu tokenlari, CSS, HTML render
+tests/test_ui.py                 ui.py testlari (pytest)
+tools_ui_smoke.py                UI smoke-test: idle holat screenshot dark/light (.venv + playwright)
+docs/ui_review_prompt.md         Paper MCP orqali UI review prompti
 BeltGuard_training.ipynb         Colab training notebook
 BeltGuard_training_local.ipynb   Lokal training notebook
 models/best.pt                   O'rgatilgan model
