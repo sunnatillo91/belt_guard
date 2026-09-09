@@ -1,20 +1,25 @@
-# BeltGuard Streamlit mavzusi
+# BeltGuard Streamlit mavzusi — "vehicle dashboard" palitra (spec: docs/superpowers/specs)
 # Mavzu almashtirish: yuqori o'ng burchakdagi ☰ menyu -> Settings -> Appearance
-# (Light / Dark / Use system setting). Ikkala mavzu ham quyida sozlangan.
 
 [theme]
-primaryColor = "#3987e5"
+primaryColor = "#ffb000"
 font = "sans serif"
 
 [theme.light]
-backgroundColor = "#f7f7f4"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#1f1f1d"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f3f1"
+textColor = "#141516"
+primaryColor = "#a86400"
+borderColor = "#dcdcd8"
+dataframeBorderColor = "#dcdcd8"
 
 [theme.dark]
-backgroundColor = "#1a1a19"
-secondaryBackgroundColor = "#232322"
-textColor = "#e8e8e2"
+backgroundColor = "#0f1011"
+secondaryBackgroundColor = "#17191b"
+textColor = "#e7e5df"
+primaryColor = "#ffb000"
+borderColor = "#2a2d31"
+dataframeBorderColor = "#2a2d31"
 
 [server]
 maxUploadSize = 500

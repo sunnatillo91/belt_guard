@@ -23,6 +23,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import ui
+
 # ---------------------------------------------------------------- sozlamalar
 
 MODEL_PATH_DEFAULT = "models/best960.pt"   # stend kadrlari bilan fine-tune qilingan
@@ -53,47 +55,7 @@ CLASS_SEVERITY = {
     "other objects": "IGNORE",
 }
 
-SEVERITY_ORDER = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "INFO": 0, "IGNORE": -1}
-
-# Status ranglar — har bir mavzu uchun alohida (oq fonda och sariq o'qilmaydi)
-SEVERITY_HEX_DARK = {"CRITICAL": "#d03b3b", "HIGH": "#ec835a", "MEDIUM": "#fab219", "INFO": "#8a8a83"}
-SEVERITY_HEX_LIGHT = {"CRITICAL": "#b32020", "HIGH": "#c2551f", "MEDIUM": "#9a6a00", "INFO": "#6b6b64"}
-SEVERITY_BGR = {  # OpenCV chizish uchun (BGR!) — video mavzuga bog'liq emas
-    "CRITICAL": (59, 59, 208),
-    "HIGH": (90, 131, 236),
-    "MEDIUM": (25, 178, 250),
-    "INFO": (160, 160, 160),
-}
-SEVERITY_LABEL = {"CRITICAL": "KRITIK", "HIGH": "JIDDIY", "MEDIUM": "KUZATUV", "INFO": "MA'LUMOT"}
-SEVERITY_ICON = {"CRITICAL": "⛔", "HIGH": "⚠️", "MEDIUM": "👁", "INFO": "ℹ️"}
-
 SIZE_ESCALATION_MM = {"MEDIUM_TO_HIGH": 80.0, "HIGH_TO_CRITICAL": 150.0}
-
-# Mavzu tokenlari — CSS o'zgaruvchilariga aylantiriladi
-THEME_TOKENS = {
-    "dark": {
-        "surface": "#232322", "surface2": "#202020", "border": "#33332f",
-        "border2": "#3a3a36", "text": "#e8e8e2", "text_strong": "#ffffff",
-        "muted": "#8a8a83", "label": "#c3c2b7", "good": "#0ca30c",
-        "topbar_a": "#20201f", "topbar_b": "#262624", "good_bg": "rgba(12,163,12,.12)",
-        "good_br": "rgba(12,163,12,.35)", "stop_bg": "rgba(195,194,183,.08)",
-    },
-    "light": {
-        "surface": "#ffffff", "surface2": "#f4f4f1", "border": "#dedcd4",
-        "border2": "#cfcdc4", "text": "#1f1f1d", "text_strong": "#111110",
-        "muted": "#6e6e66", "label": "#4a4a44", "good": "#0a7d0a",
-        "topbar_a": "#ffffff", "topbar_b": "#f2f2ee", "good_bg": "rgba(10,125,10,.10)",
-        "good_br": "rgba(10,125,10,.30)", "stop_bg": "rgba(0,0,0,.05)",
-    },
-}
-
-
-def active_theme() -> str:
-    """Streamlit sozlamalaridagi mavzu (Settings -> Appearance). Default: dark."""
-    try:
-        return "light" if st.context.theme.type == "light" else "dark"
-    except Exception:
-        return "dark"
 
 
 @dataclass
@@ -112,6 +74,9 @@ class SessionState:
     events: list = field(default_factory=list)
     last_alert_key: dict = field(default_factory=dict)
     fps_hist: deque = field(default_factory=lambda: deque(maxlen=30))
+    last_sev: str | None = None      # oxirgi kadrdagi eng yomon daraja
+    last_sev_ts: float = 0.0         # uning vaqti (epoch)
+    last_status_sig: tuple = ()      # holat chizig'i oxirgi chizilgan imzo
 
 
 def escalate(severity: str, length_mm: float | None) -> str:
@@ -148,162 +113,41 @@ def open_source(src: str):
 
 st.set_page_config(page_title="BeltGuard", page_icon="🛡️", layout="wide",
                    initial_sidebar_state="expanded")
-
-THEME = active_theme()
-T = THEME_TOKENS[THEME]
-SEVERITY_HEX = SEVERITY_HEX_LIGHT if THEME == "light" else SEVERITY_HEX_DARK
-GOOD_HEX = T["good"]
-MUTED = T["label"]
-
-st.markdown(f"""
-<style>
-:root {{
-  --bg-surface: {T['surface']};      --bg-surface2: {T['surface2']};
-  --bg-border: {T['border']};        --bg-border2: {T['border2']};
-  --bg-text: {T['text']};            --bg-text-strong: {T['text_strong']};
-  --bg-muted: {T['muted']};          --bg-label: {T['label']};
-  --bg-good: {T['good']};            --bg-crit: {SEVERITY_HEX['CRITICAL']};
-  --bg-topbar-a: {T['topbar_a']};    --bg-topbar-b: {T['topbar_b']};
-  --bg-good-bg: {T['good_bg']};      --bg-good-br: {T['good_br']};
-  --bg-stop-bg: {T['stop_bg']};
-}}
-
-/* Streamlit servis elementlari: menyu ko'rinib turadi — u orqali mavzu almashtiriladi */
-footer {{visibility: hidden; height: 0;}}
-.block-container {{padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1500px;}}
-
-/* ---- sarlavha ---- */
-.bg-topbar {{display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 22px; border-radius: 14px; margin-bottom: 16px;
-  background: linear-gradient(90deg, var(--bg-topbar-a) 0%, var(--bg-topbar-b) 100%);
-  border: 1px solid var(--bg-border);}}
-.bg-brand {{display: flex; align-items: center; gap: 12px;}}
-.bg-logo {{font-size: 26px;}}
-.bg-title {{font-size: 20px; font-weight: 700; color: var(--bg-text-strong); letter-spacing: .2px;}}
-.bg-sub {{font-size: 12.5px; color: var(--bg-muted); margin-top: 1px;}}
-.bg-pill {{display: inline-flex; align-items: center; gap: 8px; font-size: 13px;
-  font-weight: 600; padding: 7px 14px; border-radius: 999px;}}
-.bg-pill.run  {{color: var(--bg-good); background: var(--bg-good-bg); border: 1px solid var(--bg-good-br);}}
-.bg-pill.stop {{color: var(--bg-label); background: var(--bg-stop-bg); border: 1px solid var(--bg-border2);}}
-.bg-dot {{width: 8px; height: 8px; border-radius: 50%; background: currentColor;
-  animation: bgpulse 1.6s ease-in-out infinite;}}
-@keyframes bgpulse {{50% {{opacity: .35;}}}}
-@media (prefers-reduced-motion: reduce) {{.bg-dot {{animation: none;}}}}
-
-/* ---- KPI kartalar ---- */
-.bg-kpis {{display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px;}}
-.bg-kpi {{background: var(--bg-surface); border: 1px solid var(--bg-border); border-radius: 12px;
-  padding: 14px 18px;}}
-.bg-kpi .l {{font-size: 12px; color: var(--bg-muted); text-transform: uppercase;
-  letter-spacing: .6px; margin-bottom: 4px;}}
-.bg-kpi .v {{font-size: 26px; font-weight: 700; color: var(--bg-text-strong); line-height: 1.15;
-  font-variant-numeric: tabular-nums;}}
-.bg-kpi .v.crit {{color: var(--bg-crit);}}
-.bg-kpi .u {{font-size: 12px; color: var(--bg-muted); margin-left: 3px; font-weight: 400;}}
-
-/* ---- panellar ---- */
-.bg-panel-t {{font-size: 13px; font-weight: 700; color: var(--bg-label);
-  text-transform: uppercase; letter-spacing: .7px; margin: 4px 0 8px 2px;}}
-.bg-empty {{border: 1px dashed var(--bg-border2); border-radius: 12px; padding: 34px 20px;
-  text-align: center; color: var(--bg-muted); font-size: 14px; background: var(--bg-surface2);}}
-.bg-empty .big {{font-size: 30px; margin-bottom: 8px;}}
-
-/* ---- alert chiplar ---- */
-.bg-alert {{display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  border-radius: 10px; margin-bottom: 7px; background: var(--bg-surface);
-  border: 1px solid var(--bg-border); border-left: 4px solid var(--sv, var(--bg-muted));
-  font-size: 13.5px; color: var(--bg-text);}}
-.bg-alert .sv {{font-weight: 700; color: var(--sv);}}
-.bg-alert .t {{margin-left: auto; color: var(--bg-muted); font-size: 12px;
-  font-variant-numeric: tabular-nums;}}
-
-/* ---- video ramkasi ---- */
-div[data-testid="stImage"] img {{border-radius: 12px; border: 1px solid var(--bg-border);}}
-
-/* ---- sidebar ---- */
-section[data-testid="stSidebar"] {{border-right: 1px solid var(--bg-border);}}
-section[data-testid="stSidebar"] .stMarkdown h3 {{font-size: 14px;}}
-</style>
-""", unsafe_allow_html=True)
-
-
-def topbar(running: bool):
-    pill = ('<span class="bg-pill run"><span class="bg-dot"></span>MONITORING ISHLAYAPTI</span>'
-            if running else '<span class="bg-pill stop">⏸ &nbsp;TO\'XTATILGAN</span>')
-    st.markdown(f"""
-    <div class="bg-topbar">
-      <div class="bg-brand">
-        <div class="bg-logo">🛡️</div>
-        <div>
-          <div class="bg-title">BeltGuard</div>
-          <div class="bg-sub">Konveyer lentasi shikastlarini real-time aniqlash · AI monitoring</div>
-        </div>
-      </div>
-      {pill}
-    </div>""", unsafe_allow_html=True)
-
-
-def kpi_html(fps, total, crit, mmpp):
-    cal = f"1 px = {mmpp:.3f} mm" if mmpp else "kiritilmagan"
-    cal_cls = "" if mmpp else ""
-    return f"""
-    <div class="bg-kpis">
-      <div class="bg-kpi"><div class="l">Model tezligi</div>
-        <div class="v">{fps:.1f}<span class="u">FPS</span></div></div>
-      <div class="bg-kpi"><div class="l">Jami nuqsonlar</div>
-        <div class="v">{total}</div></div>
-      <div class="bg-kpi"><div class="l">Kritik</div>
-        <div class="v {'crit' if crit else ''}">{crit}</div></div>
-      <div class="bg-kpi"><div class="l">Kalibratsiya</div>
-        <div class="v" style="font-size:17px; padding-top:6px; color:{'#e8e8e2' if mmpp else '#8a8a83'}">{cal}</div></div>
-    </div>"""
-
-
-def alerts_html(events):
-    if not events:
-        return ('<div class="bg-empty"><div class="big">✅</div>'
-                'Alert yo\'q — lenta holati normal</div>')
-    rows = []
-    for e in events[-7:][::-1]:
-        hexc = SEVERITY_HEX.get(e.severity, "#8a8a83")
-        size = f" · {e.length_mm:.0f}×{e.width_mm:.0f} mm" if e.length_mm else ""
-        rows.append(
-            f'<div class="bg-alert" style="--sv:{hexc}">'
-            f'<span>{SEVERITY_ICON.get(e.severity,"")}</span>'
-            f'<span class="sv">{SEVERITY_LABEL.get(e.severity, e.severity)}</span>'
-            f'<span>{e.cls}{size}</span>'
-            f'<span class="t">{e.ts}</span></div>')
-    return "".join(rows)
+THEME = ui.active_theme()
+ui.inject_css(THEME)
 
 
 # ---------------------------------------------------------------- sidebar
 
 with st.sidebar:
-    st.markdown("### ⚙️ Sozlamalar")
-    model_path = st.text_input("Model fayli", MODEL_PATH_DEFAULT)
-    source = st.text_input("Manba", "demo/demo.mp4", help="0 = veb-kamera, yoki video fayl yo'li")
-    conf_th = st.slider("Confidence chegarasi", 0.10, 0.90, 0.50, 0.05,
-                        help="F1-Confidence egri chizig'i bo'yicha optimal ≈ 0.40")
-    imgsz = st.select_slider("Inference o'lchami", [480, 640, 960], value=960,
-                             help="Model qaysi o'lchamda o'qitilgan bo'lsa, o'shani tanlang")
+    run = st.toggle("Monitoring", value=False, key="run")
+    st.markdown(ui.sidebar_run_html(run), unsafe_allow_html=True)
 
-    st.divider()
-    st.markdown("### 📏 Kalibratsiya (px → mm)")
-    st.caption("Lenta kengligini kadrda (px) va real hayotda (mm) kiriting — "
-               "shunda o'lchamlar mm da chiqadi.")
-    belt_px = st.number_input("Lenta kengligi kadrda (px)", 0, 4000, 640)
-    belt_mm = st.number_input("Lenta real kengligi (mm)", 0, 3000, 421)
+    st.markdown('<div class="bg-label">Manba</div>', unsafe_allow_html=True)
+    source = st.text_input("Manba", "demo/demo.mp4", key="source", label_visibility="collapsed",
+                           help="0 = veb-kamera · video fayl yo'li · IP kamera URL")
+
+    st.markdown('<div class="bg-label">Kalibratsiya · px → mm</div>', unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    belt_px = c1.number_input("Kadrda, px", 0, 4000, 640, key="belt_px")
+    belt_mm = c2.number_input("Real, mm", 0, 3000, 421, key="belt_mm")
     mm_per_px = (belt_mm / belt_px) if belt_px > 0 and belt_mm > 0 else None
-    if mm_per_px:
-        st.success(f"1 px = {mm_per_px:.3f} mm")
+    st.markdown(f'<div class="bg-mono">{"1 px = %.3f mm" % mm_per_px if mm_per_px else "kalibratsiya kiritilmagan"}</div>',
+                unsafe_allow_html=True)
 
-    st.divider()
-    min_area_pct = st.slider("Minimal nuqson o'lchami (kadr %)", 0.0, 2.0, 0.0, 0.05,
-                             help="Bundan kichik maskalar chang/dog' deb hisoblanadi. "
-                                  "Chang ko'p bo'lsa 0.3–0.5 qiling.")
-    alert_cooldown = st.number_input("Bir klass uchun alert oralig'i (s)", 1, 120, 10)
-    run = st.toggle("**▶️ Monitoringni boshlash**", value=False)
-    st.caption("BeltGuard v1.0 · Hackathon 2026")
+    with st.expander("Kengaytirilgan sozlamalar", expanded=False):
+        model_path = st.text_input("Model fayli", MODEL_PATH_DEFAULT, key="model_path")
+        conf_th = st.slider("Confidence chegarasi", 0.10, 0.90, 0.50, 0.05, key="conf",
+                            help="F1-Confidence egri chizig'i bo'yicha optimal ≈ 0.40")
+        imgsz = st.select_slider("Inference o'lchami", [480, 640, 960], value=960, key="imgsz",
+                                 help="Model qaysi o'lchamda o'qitilgan bo'lsa, o'shani tanlang")
+        min_area_pct = st.slider("Minimal nuqson o'lchami (kadr %)", 0.0, 2.0, 0.0, 0.05, key="min_area",
+                                 help="Bundan kichik maskalar chang/dog' deb hisoblanadi. "
+                                      "Chang ko'p bo'lsa 0.3–0.5 qiling.")
+        alert_cooldown = st.number_input("Bir klass uchun alert oralig'i (s)", 1, 120, 10, key="cooldown")
+
+    st.markdown('<div class="bg-foot">BeltGuard v1.0<br>Hackathon 2026 · YOLO11-seg</div>',
+                unsafe_allow_html=True)
 
 # ---------------------------------------------------------------- layout
 
@@ -311,49 +155,62 @@ if "bg" not in st.session_state:
     st.session_state.bg = SessionState()
 S: SessionState = st.session_state.bg
 
-topbar(run)
-kpi_ph = st.empty()
+status_ph = st.empty()
 
-col_video, col_side = st.columns([2.1, 1], gap="medium")
+col_video, col_side = st.columns([2.2, 1], gap="large")
 with col_video:
-    st.markdown('<div class="bg-panel-t">📹 Jonli oqim</div>', unsafe_allow_html=True)
+    st.markdown(ui.stream_header_html(source.strip(), imgsz, conf_th), unsafe_allow_html=True)
     video_ph = st.empty()
 with col_side:
-    st.markdown('<div class="bg-panel-t">🚨 Oxirgi alertlar</div>', unsafe_allow_html=True)
+    st.markdown(ui.alerts_header_html(), unsafe_allow_html=True)
     alerts_ph = st.empty()
 
-st.markdown('<div class="bg-panel-t" style="margin-top:14px">📋 Nuqsonlar jurnali</div>',
-            unsafe_allow_html=True)
+st.markdown('<div class="bg-journal"></div>', unsafe_allow_html=True)
+jh_col, dl_col = st.columns([4, 1])
+journal_ph = jh_col.empty()
+dl_ph = dl_col.empty()
 table_ph = st.empty()
-dl_ph = st.empty()
+
+
+def render_status(running: bool, force: bool = False):
+    """Holat chizig'i faqat holat/raqamlar o'zgarganda qayta chiziladi (flicker yo'q)."""
+    key = ui.status_key(running, S.last_sev, S.last_sev_ts, time.time())
+    fps = sum(S.fps_hist) / len(S.fps_hist) if S.fps_hist else 0.0
+    n_crit = sum(1 for e in S.events if e.severity == "CRITICAL")
+    sig = (key, len(S.events), n_crit, round(fps))
+    if force or sig != S.last_status_sig:
+        S.last_status_sig = sig
+        status_ph.markdown(ui.status_html(key, len(S.events), n_crit, fps), unsafe_allow_html=True)
 
 
 def render_table(with_download=False):
     # CSV tugmasi faqat sikl tashqarisida chiziladi — bitta ishga tushishda
     # ikki marta chizilsa Streamlit ID to'qnashuvi beradi.
     df = pd.DataFrame([e.__dict__ for e in S.events])
+    journal_ph.markdown(ui.journal_header_html(len(df)), unsafe_allow_html=True)
     if df.empty:
-        table_ph.markdown('<div class="bg-empty"><div class="big">📋</div>'
-                          'Hozircha nuqson qayd etilmagan</div>', unsafe_allow_html=True)
+        table_ph.markdown(ui.empty_html("Hozircha nuqson qayd etilmagan"), unsafe_allow_html=True)
         return
     df = df.rename(columns={"ts": "Vaqt", "cls": "Klass", "severity": "Daraja",
                             "conf": "Ishonch", "length_mm": "Uzunlik (mm)",
                             "width_mm": "Kenglik (mm)", "frame_idx": "Kadr"})
-    df["Daraja"] = df["Daraja"].map(lambda s: f"{SEVERITY_ICON.get(s,'')} {SEVERITY_LABEL.get(s,s)}")
-    table_ph.dataframe(df.iloc[::-1], width="stretch", height=290, hide_index=True)
+    df["Daraja"] = df["Daraja"].map(lambda s: ui.SEVERITY_LABEL.get(s, s))
+    table_ph.dataframe(ui.log_styler(df.iloc[::-1], THEME), width="stretch", height=290,
+                       hide_index=True,
+                       column_config={
+                           "Ishonch": st.column_config.NumberColumn(format="%.2f"),
+                           "Uzunlik (mm)": st.column_config.NumberColumn(format="%.0f"),
+                           "Kenglik (mm)": st.column_config.NumberColumn(format="%.0f"),
+                       })
     if with_download:
-        dl_ph.download_button("⬇️ CSV hisobot", df.to_csv(index=False).encode(),
-                              "beltguard_defects.csv", "text/csv")
+        dl_ph.download_button("CSV yuklab olish", df.to_csv(index=False).encode(),
+                              "beltguard_defects.csv", "text/csv", key="csv_dl")
 
 
 def render_idle():
-    fps = sum(S.fps_hist) / len(S.fps_hist) if S.fps_hist else 0.0
-    n_crit = sum(1 for e in S.events if e.severity == "CRITICAL")
-    kpi_ph.markdown(kpi_html(fps, len(S.events), n_crit, mm_per_px), unsafe_allow_html=True)
-    video_ph.markdown('<div class="bg-empty" style="padding:80px 20px">'
-                      '<div class="big">📷</div>Monitoring o\'chiq — boshlash uchun '
-                      'chap paneldagi <b>▶️ tugmani</b> yoqing</div>', unsafe_allow_html=True)
-    alerts_ph.markdown(alerts_html(S.events), unsafe_allow_html=True)
+    render_status(False, force=True)
+    video_ph.markdown(ui.idle_html(source.strip()), unsafe_allow_html=True)
+    alerts_ph.markdown(ui.alerts_html(S.events), unsafe_allow_html=True)
     render_table(with_download=True)
 
 
@@ -369,6 +226,7 @@ if not Path(model_path).exists():
     render_idle()
     st.stop()
 
+render_status(True, force=True)
 model = load_model(model_path)
 cap = open_source(source.strip())
 if not cap.isOpened():
@@ -418,7 +276,7 @@ while run:
             length_mm, width_mm = mask_size_mm(m_bin, mm_per_px)
             sev = escalate(sev, length_mm)
             frame_severities.append(sev)
-            color = SEVERITY_BGR.get(sev, (255, 255, 255))
+            color = ui.SEVERITY_BGR.get(sev, (255, 255, 255))
 
             overlay = annotated.copy()
             overlay[m_bin == 1] = color
@@ -435,7 +293,7 @@ while run:
             cv2.rectangle(annotated, (x1, max(0, y1 - th - 14)),
                           (x1 + tw + 8, max(th + 4, y1 - 2)), color, -1)
             cv2.putText(annotated, label, (x1 + 4, max(th, y1 - 8)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, ui.SEVERITY_TEXT_BGR.get(sev, (255, 255, 255)), 2)
 
             now = time.time()
             if sev != "INFO" and now - S.last_alert_key.get(cls_name, 0) > alert_cooldown:
@@ -446,24 +304,17 @@ while run:
                     frame_idx=frame_idx))
 
     if frame_severities:
-        worst = max(frame_severities, key=lambda s: SEVERITY_ORDER[s])
-        bc = SEVERITY_BGR.get(worst, (255, 255, 255))
-        cv2.rectangle(annotated, (0, 0), (annotated.shape[1], 44), bc, -1)
-        txt = {"CRITICAL": "!!! KRITIK SHIKAST - LENTANI TO'XTATING !!!",
-               "HIGH": "DIQQAT: jiddiy shikast aniqlandi",
-               "MEDIUM": "Kuzatuv: yuza nuqson",
-               "INFO": "Ma'lumot"}[worst]
-        cv2.putText(annotated, txt, (12, 30), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.8, (255, 255, 255), 2)
+        worst = max(frame_severities, key=lambda s: ui.SEVERITY_ORDER[s])
+        S.last_sev, S.last_sev_ts = worst, time.time()
+        bc = ui.SEVERITY_BGR.get(worst, (255, 255, 255))
+        cv2.rectangle(annotated, (0, 0), (annotated.shape[1], 40), bc, -1)
+        cv2.putText(annotated, ui.OVERLAY_TEXT[worst], (16, 28), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.75, ui.SEVERITY_TEXT_BGR.get(worst, (255, 255, 255)), 2)
 
     video_ph.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB),
                    channels="RGB", width="stretch")
-
-    fps_now = sum(S.fps_hist) / len(S.fps_hist) if S.fps_hist else 0
-    n_crit = sum(1 for e in S.events if e.severity == "CRITICAL")
-    kpi_ph.markdown(kpi_html(fps_now, len(S.events), n_crit, mm_per_px),
-                    unsafe_allow_html=True)
-    alerts_ph.markdown(alerts_html(S.events), unsafe_allow_html=True)
+    render_status(True)
+    alerts_ph.markdown(ui.alerts_html(S.events), unsafe_allow_html=True)
 
     if frame_idx % 15 == 0:
         render_table()
