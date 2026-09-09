@@ -171,14 +171,14 @@ section[data-testid="stSidebar"] hr {{ margin: 8px 0; border-color: var(--bg-hai
 
 /* ---- alert jurnali ---- */
 .bg-alerts {{ display: flex; flex-direction: column; }}
-.bg-alert-row {{ display: flex; align-items: center; gap: 12px; height: 44px; border-top: 1px solid var(--bg-hairline);
-  font-size: 14px; color: var(--bg-text); }}
+.bg-alert-row {{ display: flex; align-items: center; gap: 10px; height: 44px; border-top: 1px solid var(--bg-hairline);
+  font-size: 13px; color: var(--bg-text); }}
 .bg-alert-row:last-child {{ border-bottom: 1px solid var(--bg-hairline); }}
-.bg-alert-row .sv {{ width: 76px; flex-shrink: 0; font-size: 11px; font-weight: 700; text-transform: uppercase;
+.bg-alert-row .sv {{ width: 62px; flex-shrink: 0; font-size: 11px; font-weight: 700; text-transform: uppercase;
   letter-spacing: .06em; color: var(--sv); }}
 .bg-alert-row .c {{ flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 .bg-alert-row .c .mm {{ color: var(--bg-muted); }}
-.bg-alert-row .t {{ width: 64px; flex-shrink: 0; text-align: right; font-family: var(--bg-mono); font-size: 12px;
+.bg-alert-row .t {{ width: 58px; flex-shrink: 0; text-align: right; font-family: var(--bg-mono); font-size: 11px;
   color: var(--bg-muted); font-variant-numeric: tabular-nums; }}
 
 /* ---- jurnal ---- */
@@ -264,5 +264,9 @@ def log_styler(df, theme: str | None = None):
         return f"color: {c}; font-weight: 700" if c else ""
 
     styler = df.style
+    fmt = {c: f for c, f in {"Ishonch": "{:.2f}", "Uzunlik (mm)": "{:.0f}",
+                             "Kenglik (mm)": "{:.0f}"}.items() if c in df.columns}
+    if fmt:
+        styler = styler.format(fmt, na_rep="")
     apply = getattr(styler, "map", None) or styler.applymap   # pandas < 2.1 fallback
     return apply(_style, subset=["Daraja"])

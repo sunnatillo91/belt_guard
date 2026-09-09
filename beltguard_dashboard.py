@@ -157,7 +157,7 @@ S: SessionState = st.session_state.bg
 
 status_ph = st.empty()
 
-col_video, col_side = st.columns([2.2, 1], gap="large")
+col_video, col_side = st.columns([1.8, 1], gap="medium")
 with col_video:
     st.markdown(ui.stream_header_html(source.strip(), imgsz, conf_th), unsafe_allow_html=True)
     video_ph = st.empty()

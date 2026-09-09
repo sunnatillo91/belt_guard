@@ -109,6 +109,16 @@ def test_log_styler_colors_daraja(monkeypatch):
     assert ui.THEME_TOKENS["dark"]["amber"] in rendered
 
 
+def test_log_styler_formats_numbers():
+    import pandas as pd
+    df = pd.DataFrame({"Daraja": ["KRITIK", "KUZATUV"], "Ishonch": [0.8712, 0.5],
+                       "Uzunlik (mm)": [182.04, None], "Kenglik (mm)": [40.0, None]})
+    rendered = ui.log_styler(df, theme="dark").to_html()
+    assert "0.87" in rendered and "0.8712" not in rendered
+    assert ">182<" in rendered and "182.04" not in rendered
+    assert "nan" not in rendered.lower()
+
+
 def test_inject_css_writes_style(monkeypatch):
     captured = {}
     monkeypatch.setattr(ui.st, "markdown", lambda s, **kw: captured.setdefault("css", s))
