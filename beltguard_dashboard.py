@@ -32,6 +32,11 @@ import ui
 MODEL_PATH_DEFAULT = "models/best960.pt"   # stend kadrlari bilan fine-tune qilingan
 TRACKER_CFG = str(Path(__file__).with_name("beltguard_bytetrack.yaml"))
 TRACK_MIN_CONF = 0.15                       # trackerga beriladigan past chegara (ID uzilmasin)
+# Real vaqt rejimida ketma-ket tashlanadigan kadrlar chegarasi. Sekin CPU'da (masalan
+# Streamlit Cloud, ~1 s/kadr) cheksiz tashlash har ~30 kadrdan 1 tasini qoldiradi:
+# nuqson 2-3 kadrdagina ko'rinadi, ByteTrack uni tasdiqlay olmaydi va o'tkazib yuboriladi.
+# Shuning uchun sekin qurilmada video real vaqtdan sekinroq o'ynaydi, lekin nuqson qolmaydi.
+MAX_SKIP = 3
 DISPLAY_MAX_H = 620                         # portret video ekrandan oshib ketmasin (px)
 
 # Brauzer tab'i yopilganda asyncio har kadrda ConnectionResetError chiqaradi —
@@ -161,8 +166,9 @@ with st.sidebar:
                                  value=960 if DEVICE != "cpu" else 640, key="imgsz",
                                  help="Model 960 px da o'qitilgan. GPU bo'lmasa 640 tezroq.")
         realtime = st.checkbox("Video real vaqt tezligida (kadr tashlab)", value=True, key="realtime",
-                               help="Sekin kompyuterda video sekin harakatda o'ynamasligi uchun "
-                                    "ulgurilmagan kadrlar tashlab o'tiladi.")
+                               help="Ulgurilmagan kadrlar tashlab o'tiladi, lekin ketma-ket "
+                                    f"{MAX_SKIP} tadan ko'p emas: juda sekin qurilmada video "
+                                    "sekinlashadi, nuqson esa o'tkazib yuborilmaydi.")
         min_area_pct = st.slider("Minimal nuqson o'lchami (kadr %)", 0.0, 2.0, 0.0, 0.05, key="min_area",
                                  help="Bundan kichik maskalar chang/dog' deb hisoblanadi. "
                                       "Chang ko'p bo'lsa 0.3–0.5 qiling.")
@@ -446,8 +452,13 @@ while run:
     # Real vaqt: sekin kompyuterda ulgurilmagan kadrlarni tashlab o'tamiz
     if is_file and realtime:
         target = int((time.time() - loop_t0) * video_fps)
-        while pos < target and cap.grab():
+        skipped = 0
+        while pos < target and skipped < MAX_SKIP and cap.grab():
             pos += 1
+            skipped += 1
+        if pos < target:
+            # ulgurilmadi — soatni siljitamiz (video sekinlashadi, kadrlar yo'qolmaydi)
+            loop_t0 += (target - pos) / video_fps
 
     # FPS — butun sikl (inference + chizish + UI), faqat model emas
     t_now = time.time()

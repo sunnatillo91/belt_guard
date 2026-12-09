@@ -43,3 +43,4 @@ hakamlar_uchun.html
 
 # UI smoke-test natijalari
 ui_smoke_out/
+tests_e2e/streamlit_*.log
