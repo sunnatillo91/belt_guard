@@ -163,8 +163,10 @@ with st.sidebar:
                             help="Validation F1 maksimumi ≈ 0.41 da. Demo uchun 0.50: "
                                  "yolg'on signal kamroq, recall biroz pastroq.")
         imgsz = st.select_slider("Inference o'lchami", [480, 640, 960],
-                                 value=960 if DEVICE != "cpu" else 640, key="imgsz",
-                                 help="Model 960 px da o'qitilgan. GPU bo'lmasa 640 tezroq.")
+                                 value=960, key="imgsz",
+                                 help="Model 960 px da o'qitilgan. 640 px tezroq, lekin demo videoda "
+                                      "lentadagi oq chiziqni yirtiq deb oladi va haqiqiy yirtiqni "
+                                      "ikki bo'lakka ajratadi — 960 tavsiya etiladi.")
         realtime = st.checkbox("Video real vaqt tezligida (kadr tashlab)", value=True, key="realtime",
                                help="Ulgurilmagan kadrlar tashlab o'tiladi, lekin ketma-ket "
                                     f"{MAX_SKIP} tadan ko'p emas: juda sekin qurilmada video "
