@@ -1,0 +1,11 @@
+# BeltGuard uchun ByteTrack sozlamalari (Ultralytics bytetrack.yaml asosida).
+# Model past ishonchli (conf >= 0.15) detektsiyalarni ham trackerga beradi —
+# shunda bitta yirtiq bir necha kadr "yo'qolib" qolsa ham ID saqlanadi.
+# Jurnal va ekranga faqat dashboarddagi Confidence chegarasidan yuqorilari chiqadi.
+tracker_type: bytetrack
+track_high_thresh: 0.4
+track_low_thresh: 0.15
+new_track_thresh: 0.45
+track_buffer: 90        # kadr; 60 fps videoda ~1.5 s
+match_thresh: 0.8
+fuse_score: True

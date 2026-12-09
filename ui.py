@@ -43,6 +43,10 @@ SEVERITY_TEXT_BGR = {               # label matni rangi (neytral fonda qora)
     "MEDIUM": (17, 16, 15), "INFO": (255, 255, 255),
 }
 
+# Jurnal jadvali (st.dataframe) mavzu almashganda qayta chizilmaydi — shuning uchun
+# ikkala fonda ham o'qiladigan ranglar.
+TABLE_SEVERITY_COLOR = {"CRITICAL": "#e0352b", "HIGH": "#d18b00", "MEDIUM": "#8b8f96", "INFO": "#8b8f96"}
+
 STATUS_TEXT = {
     "OFF": "MONITORING O'CHIQ",
     "NORMAL": "LENTA NORMAL",
@@ -57,6 +61,38 @@ OVERLAY_TEXT = {
     "MEDIUM": "KUZATUV: YUZA NUQSON",
     "INFO": "MA'LUMOT",
 }
+
+
+_THEME_SYNC_JS = """
+<script>
+(function () {
+  const d = window.parent.document;
+  function lum(c) {
+    const m = (c || "").match(/[\\d.]+/g);
+    if (!m || m.length < 3) return null;
+    return (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255;
+  }
+  function sync() {
+    const app = d.querySelector(".stApp");
+    if (!app) return;
+    const l = lum(getComputedStyle(app).backgroundColor);
+    if (l === null) return;
+    const t = l > 0.5 ? "light" : "dark";
+    if (d.documentElement.dataset.bgTheme !== t) d.documentElement.dataset.bgTheme = t;
+  }
+  sync();
+  if (!window.parent.__bgThemeSync) {
+    window.parent.__bgThemeSync = window.parent.setInterval(sync, 400);
+  }
+})();
+</script>
+"""
+
+
+def theme_sync() -> None:
+    """Settings -> mavzu almashganda CSS tokenlarini darhol moslaydi (rerun shart emas)."""
+    import streamlit.components.v1 as components
+    components.html(_THEME_SYNC_JS, height=0)
 
 
 def active_theme() -> str:
@@ -87,22 +123,40 @@ FONT_IMPORT = ("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;
                "&family=Inter+Tight:wght@700&family=JetBrains+Mono:wght@400;500&display=swap")
 
 
+def _vars(theme: str) -> str:
+    return "\n".join(f"  --bg-{k.replace('_', '-')}: {v};" for k, v in THEME_TOKENS[theme].items())
+
+
 def inject_css(theme: str) -> None:
-    T = THEME_TOKENS[theme]
-    vars_css = "\n".join(f"  --bg-{k.replace('_', '-')}: {v};" for k, v in T.items())
+    """CSS ikkala mavzu tokenlari bilan.
+
+    `theme` — birinchi chizishdagi mavzu. Foydalanuvchi Settings'da mavzuni
+    almashtirsa, Streamlit skriptni qayta ishga tushirmaydi; shuning uchun
+    `theme_sync()` brauzerda <html data-bg-theme="..."> ni yangilaydi va
+    tokenlar CSS orqali darhol almashadi.
+    """
     st.markdown(f"""
 <style>
 @import url('{FONT_IMPORT}');
 :root {{
-{vars_css}
+{_vars(theme)}
+}}
+:root[data-bg-theme="dark"] {{
+{_vars("dark")}
+}}
+:root[data-bg-theme="light"] {{
+{_vars("light")}
+}}
+:root {{
   --bg-font: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
   --bg-font-display: "Inter Tight", "Inter", -apple-system, system-ui, sans-serif;
   --bg-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 }}
 
 /* ---- Streamlit karkasi ---- */
-.stApp {{ background: var(--bg-bg); color: var(--bg-text); font-family: var(--bg-font); }}
-header[data-testid="stHeader"] {{ background: var(--bg-bg); }}
+/* Fon/matn rangi Streamlit mavzusidan keladi (.streamlit/config.toml tokenlar bilan bir xil) —
+   shunda mavzu almashganda Streamlit vidjetlari va bizning bloklar bir xil o'zgaradi. */
+.stApp {{ font-family: var(--bg-font); }}
 footer {{ visibility: hidden; height: 0; }}
 .block-container {{ padding-top: 3.6rem; padding-bottom: 2rem; max-width: 1500px; }}
 .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp button,
@@ -111,7 +165,7 @@ footer {{ visibility: hidden; height: 0; }}
 div[data-testid="stImage"] img {{ border-radius: 4px; }}
 
 /* ---- sidebar ---- */
-section[data-testid="stSidebar"] {{ background: var(--bg-panel); border-right: 1px solid var(--bg-hairline); }}
+section[data-testid="stSidebar"] {{ border-right: 1px solid var(--bg-hairline); }}
 section[data-testid="stSidebar"] [data-testid="stExpander"] details {{
   border: none; border-top: 1px solid var(--bg-hairline); border-bottom: 1px solid var(--bg-hairline);
   border-radius: 0; background: transparent; }}
@@ -196,7 +250,8 @@ div[data-testid="stDownloadButton"] button:hover {{ color: var(--bg-amber); bord
 _STATUS_CLASS = {"OFF": "off", "NORMAL": "normal", "MEDIUM": "medium", "HIGH": "high", "CRITICAL": "crit"}
 
 
-def status_html(key: str, n_total: int, n_crit: int, fps: float) -> str:
+def status_html(key: str, n_total: int, n_crit: int, fps: float,
+                infer_ms: float | None = None) -> str:
     cls = _STATUS_CLASS.get(key, "off")
     return (
         f'<div class="bg-status {cls}">'
@@ -207,7 +262,9 @@ def status_html(key: str, n_total: int, n_crit: int, fps: float) -> str:
         f'<div class="stat"><span class="v {"crit" if n_crit else ""}">{n_crit}</span><span class="l">Kritik</span></div>'
         f'<div class="stat"><span class="v">{n_total}</span><span class="l">Jami</span></div>'
         f'<div class="stat"><span class="v mono">{fps:.1f}</span><span class="l">FPS</span></div>'
-        f'</div></div>')
+        + (f'<div class="stat"><span class="v mono">{infer_ms:.0f}</span><span class="l">Model, ms</span></div>'
+           if infer_ms else '')
+        + '</div></div>')
 
 
 def stream_header_html(source: str, imgsz: int, conf: float) -> str:
@@ -256,8 +313,9 @@ def sidebar_run_html(running: bool) -> str:
 
 def log_styler(df, theme: str | None = None):
     """st.dataframe uchun pandas Styler: 'Daraja' ustuni severity rangida."""
-    T = THEME_TOKENS[theme or active_theme()]
-    color_of = {SEVERITY_LABEL[s]: T[SEVERITY_TOKEN[s]] for s in SEVERITY_LABEL}
+    # Jadval mavzu almashganda qayta chizilmaydi — ikkala fonda o'qiladigan ranglar.
+    # (`theme` argumenti moslik uchun qoldirilgan.)
+    color_of = {SEVERITY_LABEL[k]: v for k, v in TABLE_SEVERITY_COLOR.items()}
 
     def _style(v):
         c = color_of.get(str(v))

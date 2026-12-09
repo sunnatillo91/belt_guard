@@ -105,8 +105,8 @@ def test_log_styler_colors_daraja(monkeypatch):
     df = pd.DataFrame({"Daraja": ["KRITIK", "JIDDIY", "KUZATUV"], "Klass": ["a", "b", "c"]})
     styler = ui.log_styler(df, theme="dark")
     rendered = styler.to_html()
-    assert ui.THEME_TOKENS["dark"]["red"] in rendered
-    assert ui.THEME_TOKENS["dark"]["amber"] in rendered
+    assert ui.TABLE_SEVERITY_COLOR["CRITICAL"] in rendered
+    assert ui.TABLE_SEVERITY_COLOR["HIGH"] in rendered
 
 
 def test_log_styler_formats_numbers():
