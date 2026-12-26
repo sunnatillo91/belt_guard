@@ -113,6 +113,52 @@ def test_demo_calibration_preset(server, browser):
     page.close()
 
 
+# ------------------------------------------------------------------ mobil
+
+def _boxes_overlap(a, b) -> bool:
+    return not (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"]
+                or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
+
+
+@pytest.mark.parametrize("width", [360, 412])
+def test_mobile_status_bar_no_overlap(server, browser, width):
+    """Telefonda holat chizig'i: sarlavha raqamlar ustiga chiqmaydi, gorizontal scroll yo'q.
+    Eng uzun holat (KRITIK + 4 ta raqam) DOM orqali qo'yiladi — model kerak emas."""
+    page = browser.new_page(viewport={"width": width, "height": 860}, is_mobile=True,
+                            has_touch=True, device_scale_factor=2)
+    page.goto(server)
+    expect(page.locator(".bg-status")).to_be_visible(timeout=30_000)
+    page.evaluate("""() => {
+        const s = document.querySelector('.bg-status');
+        s.classList.remove('off'); s.classList.add('crit');
+        s.querySelector('.title').textContent = "KRITIK SHIKAST \u2014 LENTANI TO'XTATING";
+        const st = s.querySelector('.stats');
+        st.insertAdjacentHTML('beforeend',
+          '<div class="stat"><span class="v mono">203</span><span class="l">Model, ms</span></div>');
+        st.querySelector('.v').textContent = '12';
+        st.querySelectorAll('.v')[1].textContent = '128';
+    }""")
+    page.wait_for_timeout(300)
+    status = page.locator(".bg-status").bounding_box()
+    title = page.locator(".bg-status .title").bounding_box()
+    kicker = page.locator(".bg-status .kicker").bounding_box()
+    stats = page.locator(".bg-status .stats").bounding_box()
+    assert not _boxes_overlap(title, stats), (title, stats)
+    assert not _boxes_overlap(kicker, stats), (kicker, stats)
+    for box in (title, stats):
+        assert box["x"] >= status["x"] - 1 and box["x"] + box["width"] <= status["x"] + status["width"] + 1
+    # sarlavha matni o'z qutisidan toshib chiqmasin
+    assert page.evaluate("(() => { const t = document.querySelector('.bg-status .title');"
+                         " return t.scrollWidth <= t.clientWidth + 1; })()")
+    for st_box in page.locator(".bg-status .stat").all():
+        b = st_box.bounding_box()
+        assert b["x"] + b["width"] <= status["x"] + status["width"] + 1, b
+    overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert overflow <= 0, f"gorizontal scroll: {overflow}px"
+    _no_exception(page)
+    page.close()
+
+
 # ------------------------------------------------------------------ mavzu
 
 @pytest.mark.parametrize("start,target", [("dark", "Light"), ("light", "Dark")])

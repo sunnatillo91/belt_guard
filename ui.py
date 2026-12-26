@@ -188,7 +188,9 @@ section[data-testid="stSidebar"] hr {{ margin: 8px 0; border-color: var(--bg-hai
   min-height: 96px; padding: 16px 32px; border-radius: 4px; background: var(--bg-panel);
   border-bottom: 1px solid var(--bg-hairline); margin-bottom: 20px; transition: background .25s; }}
 .bg-status .lamp {{ width: 14px; height: 14px; flex-shrink: 0; border-radius: 50%; background: var(--bg-muted); }}
-.bg-status .left {{ display: flex; align-items: center; gap: 20px; min-width: 0; }}
+.bg-status {{ flex-wrap: wrap; }}
+.bg-status .left {{ display: flex; align-items: center; gap: 20px; min-width: 0; flex: 1 1 320px; }}
+.bg-status .left > div:last-child {{ min-width: 0; }}
 .bg-status .kicker {{ font-size: 11px; font-weight: 500; color: var(--bg-muted); text-transform: uppercase;
   letter-spacing: .1em; margin-bottom: 2px; }}
 .bg-status .title {{ font-family: var(--bg-font-display); font-size: 36px; font-weight: 700; line-height: 40px;
@@ -210,6 +212,24 @@ section[data-testid="stSidebar"] hr {{ margin: 8px 0; border-color: var(--bg-hai
 .bg-status.crit .lamp {{ background: var(--bg-red); }}
 .bg-status.crit .kicker {{ color: var(--bg-red); }}
 .bg-status .stat .v.crit {{ color: var(--bg-red); }}
+
+/* ---- mobil (tor ekran) ---- */
+@media (max-width: 640px) {{
+  .block-container {{ padding-top: 3.2rem; padding-left: 1rem; padding-right: 1rem; }}
+  .bg-status {{ flex-direction: column; align-items: stretch; gap: 12px; min-height: 0;
+    padding: 14px 16px; margin-bottom: 16px; }}
+  .bg-status .left {{ flex: 0 0 auto; gap: 12px; }}
+  .bg-status .lamp {{ width: 12px; height: 12px; }}
+  .bg-status .kicker {{ font-size: 10px; }}
+  .bg-status .title {{ font-size: 22px; line-height: 26px; white-space: normal; }}
+  .bg-status .stats {{ gap: 8px; padding-top: 10px; border-top: 1px solid var(--bg-hairline); }}
+  .bg-status .stat {{ flex: 1 1 0; min-width: 0; align-items: flex-start; }}
+  .bg-status .stat .v {{ font-size: 20px; line-height: 24px; }}
+  .bg-status .stat .l {{ font-size: 10px; letter-spacing: .06em; white-space: nowrap; }}
+  .bg-ph {{ flex-wrap: wrap; gap: 2px 12px; }}
+  .bg-ph .m {{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }}
+  .bg-idle {{ min-height: 240px; padding: 16px; text-align: center; }}
+}}
 
 /* ---- panel sarlavhalari ---- */
 .bg-ph {{ display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }}
